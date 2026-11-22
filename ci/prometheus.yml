@@ -1,0 +1,4 @@
+# Minimal config: no scrape targets, remote-write receiver only.
+global:
+  scrape_interval: 15s
+scrape_configs: []

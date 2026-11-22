@@ -1,0 +1,55 @@
+# clean-room, implemented from public/general technique descriptions for lab
+# detection testing; not derived from any specific third-party tool's code or
+# text. dev/lab-only: sends synthetic DNS queries only to a resolver the
+# operator controls (--target dns --host <lab-resolver>).
+name: flightsim-dns
+description: >
+  DNS telemetry stages for exercising DNS-based detections: a DGA-style
+  beacon (many pseudo-random A lookups under one TLD), a DNS-tunneling
+  pattern (encoded-label TXT lookups under one domain), and steady periodic
+  beacon-interval queries to a single fixed name.
+modality: events
+
+stages:
+  - id: 1
+    name: dga_beacon
+    mitre: [T1568.002]
+    note: >
+      Command-and-control via a domain generation algorithm: many
+      short-lived, algorithmically-varied A lookups under one TLD, one
+      seed per run.
+    gap_after: 10
+    steps:
+      - do: dga_beacon
+        seed: 1337
+        tld: "bad-lab.test"
+        count: 20
+        step_pause: 0.3
+
+  - id: 2
+    name: dns_tunnel
+    mitre: [T1071.004, T1048.003]
+    note: >
+      Application-layer C2 / exfiltration over DNS: TXT lookups whose
+      query name carries encoded data in the leftmost label.
+    gap_after: 10
+    steps:
+      - do: dns_tunnel
+        domain: "tunnel.bad-lab.test"
+        messages: 15
+        step_pause: 0.25
+
+  - id: 3
+    name: periodic_beacon
+    mitre: [T1071.004]
+    note: >
+      Low-and-slow C2 check-in: the same query name repeated at a fixed
+      interval, distinguishable from DGA/tunnel traffic by its
+      steady period and constant qname.
+    gap_after: 0
+    steps:
+      - do: dns_query
+        qname: "update-check.bad-lab.test"
+        qtype: A
+        pause: 5
+        repeat: 8

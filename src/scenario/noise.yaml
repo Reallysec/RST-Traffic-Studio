@@ -1,0 +1,17 @@
+name: noise
+description: >
+  Steady-state benign background noise (the degenerate "scenario"): a stream of
+  ordinary firewall, auth and traffic events with no attack pattern. Use it to
+  give a lab platform a realistic baseline under an attack replay, or on its own.
+modality: events
+
+stages:
+  - id: 1
+    name: steady_noise
+    mitre: []
+    note: Random benign events across common sourcetypes.
+    gap_after: 0
+    steps:
+      - do: noise
+        count: 200
+        step_pause: 0.5

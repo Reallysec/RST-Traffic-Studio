@@ -1,0 +1,29 @@
+name: CI
+
+# LAB/DEV only. Two jobs: fast unit tests, then the docker-compose receiver
+# harness (ci/verify.sh) that asserts each emitter reaches a real receiver.
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # ponytail: ubuntu-latest ships stable Rust; no toolchain action needed.
+      # Add Swatinem/rust-cache@v2 here if build time becomes a problem.
+      - run: cargo build --locked --verbose
+      - run: cargo test --locked --verbose
+
+  harness:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v5
+      # ubuntu-latest ships Docker + Compose v2. The Windows host-port
+      # exclusion quirk noted in ci/README.md does not affect Linux runners.
+      - run: docker compose version
+      - run: bash ci/verify.sh

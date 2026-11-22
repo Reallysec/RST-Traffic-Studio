@@ -1,0 +1,41 @@
+name: steady-metrics
+description: >
+  Steady-state metrics demo: a few fixed hosts emit events over and over, so
+  each series key stays the same. Use with a metrics pack (metrics/statsd/influx):
+  *_total counters climb monotonically and gauges random-walk. Contrast with
+  `noise`, where every event is a new series.
+modality: metrics
+
+stages:
+  - id: 1
+    name: steady_series
+    mitre: []
+    note: Fixed hosts/apps/targets repeated, reusing the same series keys.
+    gap_after: 0
+    steps:
+      - do: net_traffic
+        src: "10.10.1.10"
+        dst: "10.10.9.1"
+        dport: 443
+        user: svc-web
+        app: web
+        sent: 4096
+        recv: 16384
+        repeat: 30
+        pause: 0.5
+      - do: net_traffic
+        src: "10.10.1.11"
+        dst: "10.10.9.2"
+        dport: 5432
+        user: svc-api
+        app: api
+        sent: 1024
+        recv: 2048
+        repeat: 30
+        pause: 0.5
+      - do: firewall_deny
+        src: "203.0.113.7"
+        dst: "10.10.9.1"
+        dport: 22
+        repeat: 30
+        pause: 0.5

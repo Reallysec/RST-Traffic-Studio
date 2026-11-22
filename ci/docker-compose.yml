@@ -1,0 +1,93 @@
+# P4-③ CI test harness receivers. LAB/DEV ONLY.
+# ponytail: plain upstream images + inline commands, no custom Dockerfiles.
+# Bring up with: docker compose -f ci/docker-compose.yml up -d
+name: rst-traffic-ci
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0.18
+    ports: ["1883:1883"]
+    command: >
+      sh -c "echo 'listener 1883 0.0.0.0' > /mosquitto/config/mosquitto.conf &&
+             echo 'allow_anonymous true' >> /mosquitto/config/mosquitto.conf &&
+             mosquitto -c /mosquitto/config/mosquitto.conf"
+
+  # Official Apache Kafka image: single container, KRaft mode, no zookeeper.
+  # Its default config already advertises PLAINTEXT://localhost:9092, which is
+  # exactly right for a host-side client hitting the published port.
+  kafka:
+    image: apache/kafka:3.7.0
+    ports: ["9092:9092"]
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    ports: ["9090:9090"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-remote-write-receiver
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  # Generic syslog UDP sink (qradar + syslog targets both just speak syslog).
+  # ponytail: socat appending to a file beats standing up rsyslog/syslog-ng for a smoke test.
+  syslog-sink:
+    image: alpine:3.20
+    ports: ["514:514/udp"]
+    command: >
+      sh -c "apk add --no-cache socat >/dev/null &&
+             mkdir -p /data &&
+             socat -u UDP4-RECVFROM:514,fork,reuseaddr OPEN:/data/syslog.log,creat,append"
+    volumes:
+      - syslog-data:/data
+
+  # NetFlow v5 collector.
+  nfcapd-netflow:
+    image: alpine:3.20
+    ports: ["2055:2055/udp"]
+    command: >
+      sh -c "apk add --no-cache nfdump >/dev/null &&
+             mkdir -p /data &&
+             nfcapd -p 2055 -l /data -t 5"
+    volumes:
+      - netflow-data:/data
+
+  # IPFIX collector (nfcapd auto-detects IPFIX vs. NetFlow per listening port).
+  nfcapd-ipfix:
+    image: alpine:3.20
+    ports: ["4739:4739/udp"]
+    command: >
+      sh -c "apk add --no-cache nfdump >/dev/null &&
+             mkdir -p /data &&
+             nfcapd -p 4739 -l /data -t 5"
+    volumes:
+      - ipfix-data:/data
+
+  # SNMPv2c trap receiver.
+  snmptrapd:
+    image: alpine:3.20
+    ports: ["162:162/udp"]
+    command: >
+      sh -c "apk add --no-cache net-snmp-tools net-snmp >/dev/null &&
+             snmptrapd -f -Lo --disableAuthorization=yes 0.0.0.0:162"
+
+  # DNS resolver stand-in; --log-queries prints every query to stdout.
+  dnsmasq:
+    image: alpine:3.20
+    ports: ["53:53/udp"]
+    command: >
+      sh -c "apk add --no-cache dnsmasq >/dev/null &&
+             dnsmasq --no-daemon --log-queries --log-facility=- --port=53 --no-resolv --no-hosts"
+
+  # Generic HTTP intake stand-in (covers the `http` target; also what an
+  # HEC/bulk-style POST would look like on the wire — see README for why
+  # splunk/elastic themselves are not stood up here).
+  http-echo:
+    image: mendhak/http-https-echo:31
+    ports: ["8080:8080"]
+    environment:
+      HTTP_PORT: "8080"
+
+volumes:
+  syslog-data:
+  netflow-data:
+  ipfix-data:

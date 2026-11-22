@@ -1,0 +1,16 @@
+name: weblog
+description: >
+  Steady-state web-server access/error log noise (Apache combined + error).
+  Line formats translated from mingrammer/flog (MIT). Pair with --pack weblog
+  and any sink (stdout/file/syslog/http).
+modality: events
+stages:
+  - id: 1
+    name: web_traffic
+    mitre: []
+    note: Random HTTP access + occasional error lines.
+    gap_after: 0
+    steps:
+      - do: web_noise
+        count: 200
+        step_pause: 0.3
