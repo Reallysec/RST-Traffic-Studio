@@ -119,7 +119,7 @@ if grep -qi 'TRAP' <<<"$SNMP_OUT"; then ok "snmp: snmptrapd logged a trap"; else
 # 8. DNS (dnsmasq --log-queries)
 # =====================================================================
 echo "--- dns ---"
-"${RUN_BASE[@]}" --scenario flightsim-dns --target dns --host localhost --port 53 >/dev/null 2>&1 || true
+"${RUN_BASE[@]}" --scenario flightsim-dns --target dns --host localhost --port 1053 >/dev/null 2>&1 || true
 sleep 1
 DNS_OUT="$("${COMPOSE[@]}" logs dnsmasq 2>/dev/null || true)"
 if grep -qi 'query\[' <<<"$DNS_OUT"; then ok "dns: dnsmasq logged a query"; else fail "dns: no query seen in dnsmasq log"; fi
