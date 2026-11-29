@@ -54,6 +54,7 @@ impl MqttEmitter {
 
 impl Emitter for MqttEmitter {
     fn deliver(&mut self, r: &Rendered) -> Result<()> {
+        super::ensure_shape(super::TargetKind::Mqtt, r)?;
         let Some(payload) = to_payload(r) else {
             return Ok(());
         };
@@ -64,7 +65,12 @@ impl Emitter for MqttEmitter {
     }
     fn test(&self) -> Result<String> {
         self.client
-            .publish(&self.topic, QoS::AtLeastOnce, false, "rst-traffic connectivity test")
+            .publish(
+                &self.topic,
+                QoS::AtLeastOnce,
+                false,
+                "rst-traffic connectivity test",
+            )
             .map_err(|e| anyhow!("mqtt 连接失败: {e}"))?;
         Ok(format!("MQTT publish queued to topic {}", self.topic))
     }
@@ -77,7 +83,10 @@ mod tests {
 
     #[test]
     fn payload_mapping() {
-        assert_eq!(to_payload(&Rendered::Line("hello".into())), Some("hello".into()));
+        assert_eq!(
+            to_payload(&Rendered::Line("hello".into())),
+            Some("hello".into())
+        );
         assert_eq!(
             to_payload(&Rendered::Hec {
                 index: "i".into(),

@@ -52,7 +52,9 @@ impl KafkaEmitter {
         let port = cfg.port.unwrap_or(9092);
         let topic = cfg.url.clone().unwrap_or_else(|| "rst-traffic".to_string());
         // enable_all: rskafka's async client needs IO (TCP) + time (timeouts).
-        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
         let partition = rt.block_on(async {
             let client = ClientBuilder::new(vec![format!("{host}:{port}")])
                 .build()
@@ -63,17 +65,25 @@ impl KafkaEmitter {
                 .await
                 .map_err(|e| anyhow!("kafka partition client: {e}"))
         })?;
-        Ok(KafkaEmitter { rt, partition, topic })
+        Ok(KafkaEmitter {
+            rt,
+            partition,
+            topic,
+        })
     }
 }
 
 impl Emitter for KafkaEmitter {
     fn deliver(&mut self, r: &Rendered) -> Result<()> {
+        super::ensure_shape(super::TargetKind::Kafka, r)?;
         let Some(payload) = to_payload(r) else {
             return Ok(());
         };
         self.rt
-            .block_on(self.partition.produce(vec![record(payload)], Compression::NoCompression))
+            .block_on(
+                self.partition
+                    .produce(vec![record(payload)], Compression::NoCompression),
+            )
             .map_err(|e| anyhow!("kafka produce: {e}"))?;
         Ok(())
     }
@@ -95,7 +105,10 @@ mod tests {
 
     #[test]
     fn payload_mapping() {
-        assert_eq!(to_payload(&Rendered::Line("hello".into())), Some("hello".into()));
+        assert_eq!(
+            to_payload(&Rendered::Line("hello".into())),
+            Some("hello".into())
+        );
         assert_eq!(
             to_payload(&Rendered::Hec {
                 index: "i".into(),

@@ -107,10 +107,8 @@ rst-traffic run --target http   --url http://loki:3100/loki/api/v1/push
 rst-traffic run --target file   --url ./chain.log --pack leef  # replay later
 ```
 
-### Not yet built (scoped, contributions welcome)
-- **MQTT** publish (`rumqttc`), **Kafka** (`rdkafka`/`rskafka`), **SNMP trap** (hand-rolled v2c BER or `csnmp`), **NetFlow v5/v9/IPFIX** (hand-rolled binary) — one emitter each.
-- GELF, StatsD and InfluxDB line protocol are done (format-packs above; use with `--target syslog`/`http`/`file`).
-- **OT / ICS** (Modbus, DNP3, OPC-UA, IEC-104) and legacy sensor protocols — a different *modality*: an industrial-protocol conversation, not log lines. Larger lift (a protocol layer + an `ot` modality), out of the current event/metric model.
+MQTT, Kafka, SNMP traps, NetFlow v5, IPFIX, DNS queries and the OT endpoints
+(Modbus, DNP3, OPC-UA, IEC-104) are implemented. `rst-traffic list` is the inventory.
 
 ## Testing
 

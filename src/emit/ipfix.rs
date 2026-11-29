@@ -25,14 +25,11 @@ impl IpfixEmitter {
 
 impl Emitter for IpfixEmitter {
     fn deliver(&mut self, r: &Rendered) -> Result<()> {
-        match r {
-            Rendered::Flow(bytes) => {
-                self.sock.send(bytes)?;
-                Ok(())
-            }
-            Rendered::Skip => Ok(()),
-            _ => Ok(()), // ponytail: non-flow payload on a flow target, no-op rather than bail.
+        super::ensure_shape(super::TargetKind::Ipfix, r)?;
+        if let Rendered::Flow(bytes) = r {
+            self.sock.send(bytes)?;
         }
+        Ok(())
     }
     fn test(&self) -> Result<String> {
         Ok(format!(

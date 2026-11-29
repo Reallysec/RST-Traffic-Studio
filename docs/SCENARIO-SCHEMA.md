@@ -79,7 +79,7 @@ the engine into many atomic ops and ignore `repeat`.
 - `dns_query` — `qname`; optional `qtype` (`A`), `resolver`
 
 ### Macros (expanded by the engine)
-- `port_sweep` — `src`, `dst`; optional `ports` (empty ⇒ 120-port range), `sweeps` (`4`), `step_pause` (`0.35`), `sweep_gap` (`5.0`)
+- `port_sweep` — `src`, `dst`; optional `ports` (empty ⇒ the built-in perimeter set, 118 ports), `sweeps` (`4`), `step_pause` (`0.35`), `sweep_gap` (`5.0`)
 - `password_spray` — `dst`, `src_ip`, `ws`, `users`; optional `rounds` (`4`), `step_pause` (`0.8`), `round_gap` (`5.0`)
 - `ssh_brute` — `host`, `user`, `src_ip`, `base_port`; optional `count` (`8`), `step_pause` (`2.5`)
 - `noise` — optional `count` (`30`), `step_pause` (`0.5`)

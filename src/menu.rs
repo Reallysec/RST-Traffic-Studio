@@ -43,8 +43,12 @@ enum Category {
     Packs,
     Ot,
 }
-const CATEGORIES: [Category; 4] =
-    [Category::Scenarios, Category::Targets, Category::Packs, Category::Ot];
+const CATEGORIES: [Category; 4] = [
+    Category::Scenarios,
+    Category::Targets,
+    Category::Packs,
+    Category::Ot,
+];
 
 impl Category {
     fn name(self, l: Lang) -> &'static str {
@@ -57,12 +61,8 @@ impl Category {
     }
     fn blurb(self, l: Lang) -> &'static str {
         match self {
-            Category::Scenarios => {
-                l.pick("attack chains & steady-state noise", "攻击链与稳态噪声")
-            }
-            Category::Targets => {
-                l.pick("where generated traffic is sent", "生成流量发送到哪里")
-            }
+            Category::Scenarios => l.pick("attack chains & steady-state noise", "攻击链与稳态噪声"),
+            Category::Targets => l.pick("where generated traffic is sent", "生成流量发送到哪里"),
             Category::Packs => l.pick("how each event is encoded", "每条事件如何编码"),
             Category::Ot => l.pick("live drifting protocol endpoints", "实时漂移的协议端点"),
         }
@@ -123,21 +123,96 @@ fn scenario_items() -> Vec<Item> {
 fn target_items() -> Vec<Item> {
     // (key, en, zh, example)
     let rows: &[(&str, &str, &str, &str)] = &[
-        ("qradar", "QRadar via syslog (Cisco ASA / Snare DSMs)", "QRadar，syslog 投递 (Cisco ASA / Snare DSM 格式)", "run --target qradar --host 10.0.0.1"),
-        ("splunk", "Splunk HEC (HTTP Event Collector)", "Splunk HEC (HTTP 事件采集器)", "run --target splunk --url https://splunk:8088 --token <hec>"),
-        ("elastic", "Elasticsearch bulk API", "Elasticsearch 批量 API", "run --target elastic --url https://es:9200 --token <key>"),
-        ("prometheus", "Prometheus remote-write", "Prometheus remote-write", "run --target prometheus --url http://prom:9090/api/v1/write --pack metrics"),
-        ("zabbix", "Zabbix trapper", "Zabbix trapper", "run --target zabbix --host zbx --port 10051 --pack metrics"),
-        ("mqtt", "MQTT publish (IoT broker)", "MQTT 发布 (IoT broker)", "run --target mqtt --host broker --port 1883"),
-        ("kafka", "Kafka produce", "Kafka 生产", "run --target kafka --host broker --port 9092"),
-        ("netflow", "NetFlow v5 over UDP", "NetFlow v5 (UDP)", "run --target netflow --host collector --port 2055 --pack netflow"),
-        ("ipfix", "IPFIX / NetFlow v10 over UDP", "IPFIX / NetFlow v10 (UDP)", "run --target ipfix --host collector --port 4739 --pack ipfix"),
-        ("snmp", "SNMP v2c trap over UDP", "SNMP v2c trap (UDP)", "run --target snmp --host nms --port 162"),
-        ("dns", "Real DNS A/TXT queries", "真实 DNS A/TXT 查询", "run --scenario flightsim-dns --target dns --host 10.0.0.53 --pack dns"),
-        ("syslog", "Generic syslog (any SIEM)", "通用 syslog (任意 SIEM)", "run --target syslog --host 10.0.0.9 --port 514"),
-        ("http", "Generic HTTP JSON intake", "通用 HTTP JSON 接收", "run --target http --url http://intake/api"),
-        ("stdout", "Print to stdout", "打印到 stdout", "run --target stdout --dry-run"),
-        ("file", "Write to a file", "写入文件", "run --target file --url out.log"),
+        (
+            "qradar",
+            "QRadar via syslog (Cisco ASA / Snare DSMs)",
+            "QRadar，syslog 投递 (Cisco ASA / Snare DSM 格式)",
+            "run --target qradar --host 10.0.0.1",
+        ),
+        (
+            "splunk",
+            "Splunk HEC (HTTP Event Collector)",
+            "Splunk HEC (HTTP 事件采集器)",
+            "run --target splunk --url https://splunk:8088 --token <hec>",
+        ),
+        (
+            "elastic",
+            "Elasticsearch bulk API",
+            "Elasticsearch 批量 API",
+            "run --target elastic --url https://es:9200 --token <key>",
+        ),
+        (
+            "prometheus",
+            "Prometheus remote-write",
+            "Prometheus remote-write",
+            "run --target prometheus --url http://prom:9090/api/v1/write --pack metrics",
+        ),
+        (
+            "zabbix",
+            "Zabbix trapper",
+            "Zabbix trapper",
+            "run --target zabbix --host zbx --port 10051 --pack metrics",
+        ),
+        (
+            "mqtt",
+            "MQTT publish (IoT broker)",
+            "MQTT 发布 (IoT broker)",
+            "run --target mqtt --host broker --port 1883",
+        ),
+        (
+            "kafka",
+            "Kafka produce",
+            "Kafka 生产",
+            "run --target kafka --host broker --port 9092",
+        ),
+        (
+            "netflow",
+            "NetFlow v5 over UDP",
+            "NetFlow v5 (UDP)",
+            "run --target netflow --host collector --port 2055 --pack netflow",
+        ),
+        (
+            "ipfix",
+            "IPFIX / NetFlow v10 over UDP",
+            "IPFIX / NetFlow v10 (UDP)",
+            "run --target ipfix --host collector --port 4739 --pack ipfix",
+        ),
+        (
+            "snmp",
+            "SNMP v2c trap over UDP",
+            "SNMP v2c trap (UDP)",
+            "run --target snmp --host nms --port 162",
+        ),
+        (
+            "dns",
+            "Real DNS A/TXT queries",
+            "真实 DNS A/TXT 查询",
+            "run --scenario flightsim-dns --target dns --host 10.0.0.53 --pack dns",
+        ),
+        (
+            "syslog",
+            "Generic syslog (any SIEM)",
+            "通用 syslog (任意 SIEM)",
+            "run --target syslog --host 10.0.0.9 --port 514",
+        ),
+        (
+            "http",
+            "Generic HTTP JSON intake",
+            "通用 HTTP JSON 接收",
+            "run --target http --url http://intake/api",
+        ),
+        (
+            "stdout",
+            "Print to stdout",
+            "打印到 stdout",
+            "run --target stdout --dry-run",
+        ),
+        (
+            "file",
+            "Write to a file",
+            "写入文件",
+            "run --target file --url out.log",
+        ),
     ];
     rows.iter()
         .map(|(k, en, zh, ex)| Item {
@@ -155,18 +230,39 @@ fn pack_items() -> Vec<Item> {
         .iter()
         .map(|&id| {
             let (en, zh) = match id {
-                "qradar_dsm" => ("QRadar DSM (native syslog formats)", "QRadar DSM (syslog 原生格式)"),
+                "qradar_dsm" => (
+                    "QRadar DSM (native syslog formats)",
+                    "QRadar DSM (syslog 原生格式)",
+                ),
                 "splunk_cim" => ("Splunk CIM (HEC JSON)", "Splunk CIM (HEC JSON)"),
-                "cef" => ("CEF (ArcSight Common Event Format)", "CEF (ArcSight 通用事件格式)"),
-                "leef" => ("LEEF (QRadar Log Event Extended Format)", "LEEF (QRadar 日志事件扩展格式)"),
-                "gelf" => ("GELF (Graylog Extended Log Format)", "GELF (Graylog 扩展日志格式)"),
-                "ecs" => ("ECS (Elastic Common Schema JSON)", "ECS (Elastic 通用架构 JSON)"),
+                "cef" => (
+                    "CEF (ArcSight Common Event Format)",
+                    "CEF (ArcSight 通用事件格式)",
+                ),
+                "leef" => (
+                    "LEEF (QRadar Log Event Extended Format)",
+                    "LEEF (QRadar 日志事件扩展格式)",
+                ),
+                "gelf" => (
+                    "GELF (Graylog Extended Log Format)",
+                    "GELF (Graylog 扩展日志格式)",
+                ),
+                "ecs" => (
+                    "ECS (Elastic Common Schema JSON)",
+                    "ECS (Elastic 通用架构 JSON)",
+                ),
                 "weblog" => ("Apache access/error log lines", "Apache 访问/错误日志行"),
-                "metrics" => ("Prometheus metrics (remote-write)", "Prometheus 指标 (remote-write)"),
+                "metrics" => (
+                    "Prometheus metrics (remote-write)",
+                    "Prometheus 指标 (remote-write)",
+                ),
                 "statsd" => ("StatsD metric lines", "StatsD 指标行"),
                 "influx" => ("InfluxDB line protocol", "InfluxDB 行协议"),
                 "netflow" => ("NetFlow v5 flow records", "NetFlow v5 流记录"),
-                "ipfix" => ("IPFIX (NetFlow v10) flow records", "IPFIX (NetFlow v10) 流记录"),
+                "ipfix" => (
+                    "IPFIX (NetFlow v10) flow records",
+                    "IPFIX (NetFlow v10) 流记录",
+                ),
                 "dns" => ("DNS queries (A/TXT)", "DNS 查询 (A/TXT)"),
                 _ => (id, id),
             };
@@ -183,10 +279,26 @@ fn pack_items() -> Vec<Item> {
 
 fn ot_items() -> Vec<Item> {
     let rows: &[(&str, &str, &str)] = &[
-        ("modbus", "Modbus TCP slave — Siemens S7-200, drifting registers", "Modbus TCP 从站 — Siemens S7-200，漂移寄存器"),
-        ("dnp3", "DNP3 outstation — Guardian AST tank gauge, drifting points", "DNP3 outstation — Guardian AST 油罐计，漂移点位"),
-        ("opc-ua", "OPC-UA server — Kamstrup 382 meter, drifting nodes", "OPC-UA 服务器 — Kamstrup 382 电表，漂移变量节点"),
-        ("iec104", "IEC-104 server — Siemens RTU, drifting measured values", "IEC-104 服务器 — Siemens RTU，漂移测量值"),
+        (
+            "modbus",
+            "Modbus TCP slave — Siemens S7-200, drifting registers",
+            "Modbus TCP 从站 — Siemens S7-200，漂移寄存器",
+        ),
+        (
+            "dnp3",
+            "DNP3 outstation — Guardian AST tank gauge, drifting points",
+            "DNP3 outstation — Guardian AST 油罐计，漂移点位",
+        ),
+        (
+            "opc-ua",
+            "OPC-UA server — Kamstrup 382 meter, drifting nodes",
+            "OPC-UA 服务器 — Kamstrup 382 电表，漂移变量节点",
+        ),
+        (
+            "iec104",
+            "IEC-104 server — Siemens RTU, drifting measured values",
+            "IEC-104 服务器 — Siemens RTU，漂移测量值",
+        ),
     ];
     rows.iter()
         .map(|(k, en, zh)| Item {
@@ -255,7 +367,9 @@ fn sample_pack_for(scenario: &str) -> &'static str {
 }
 
 fn render_with_pack(pack_id: &str, n: usize) -> Vec<String> {
-    let Some(pack) = render::get(pack_id) else { return vec![] };
+    let Some(pack) = render::get(pack_id) else {
+        return vec![];
+    };
     let mut ctx = RenderCtx::new(7);
     let mut out = Vec::new();
     for op in sample_ops() {
@@ -275,13 +389,16 @@ fn scenario_sample(key: &str, pack_id: &str, n: usize) -> Vec<String> {
         Ok(s) => s,
         Err(e) => return vec![format!("(load error: {e})")],
     };
-    let Some(pack) = render::get(pack_id) else { return vec![] };
+    let Some(pack) = render::get(pack_id) else {
+        return vec![];
+    };
     let mut em = emit::stubs::NullEmitter;
     let opts = RunOpts {
         speed: 1e9,
         dry_run: true,
         seed: 7,
         stage: sc.stages.first().map(|s| s.id),
+        cancel: None,
     };
     let mut out = Vec::new();
     let _ = engine::run(&sc, &mut em, pack.as_ref(), &opts, |p| {
@@ -297,7 +414,10 @@ fn scenario_sample(key: &str, pack_id: &str, n: usize) -> Vec<String> {
 fn ot_sample(key: &str) -> Vec<String> {
     use crate::ot;
     fn fmt(snap: ot::OtSnapshot) -> Vec<String> {
-        snap.rows.iter().map(|(n, v)| format!("{n} = {v:.1}")).collect()
+        snap.rows
+            .iter()
+            .map(|(n, v)| format!("{n} = {v:.1}"))
+            .collect()
     }
     match key {
         "modbus" => {
@@ -333,15 +453,15 @@ fn detail_sample(cat: Category, item: &Item, lang: Lang, n: usize) -> (Vec<Strin
                 lang.pick("rendered via pack", "渲染格式包"),
                 sample_pack_for(&item.key)
             );
-            (scenario_sample(&item.key, sample_pack_for(&item.key), n), info)
+            (
+                scenario_sample(&item.key, sample_pack_for(&item.key), n),
+                info,
+            )
         }
         Category::Packs => (
             render_with_pack(&item.key, n),
-            lang.pick(
-                "rendered from representative events",
-                "由代表性事件渲染",
-            )
-            .to_string(),
+            lang.pick("rendered from representative events", "由代表性事件渲染")
+                .to_string(),
         ),
         Category::Targets => {
             let pack = emit::default_pack(kind_of(&item.key));
@@ -411,7 +531,10 @@ fn fields_for(target: &str) -> &'static [Field] {
 
 /// Free-text rows (the rest are cycled with ←/→).
 fn is_text(f: Field) -> bool {
-    matches!(f, Field::Host | Field::Port | Field::Url | Field::Token | Field::Speed)
+    matches!(
+        f,
+        Field::Host | Field::Port | Field::Url | Field::Token | Field::Speed
+    )
 }
 
 /// Example / default shown greyed next to an empty text field, so users know
@@ -455,7 +578,10 @@ fn field_example(f: Field, target: &str, l: Lang) -> Option<&'static str> {
             "user:pass、\"ApiKey xxx\"，留空 = 不认证",
         ),
         (Field::Token, "snmp") => l.pick("blank = public", "留空 = public"),
-        (Field::Token, _) => l.pick("bearer token, blank = no auth", "Bearer token，留空 = 不认证"),
+        (Field::Token, _) => l.pick(
+            "bearer token, blank = no auth",
+            "Bearer token，留空 = 不认证",
+        ),
         _ => return None,
     })
 }
@@ -576,12 +702,67 @@ impl Form {
                 self.target = cycle(&keys, &self.target, d);
             }
             Field::Pack => {
-                let packs: Vec<&str> = std::iter::once("").chain(render::ALL.iter().copied()).collect();
+                let packs: Vec<&str> = std::iter::once("")
+                    .chain(render::ALL.iter().copied())
+                    .collect();
                 self.pack = cycle(&packs, &self.pack, d);
             }
             Field::Insecure => self.insecure = !self.insecure,
             _ => {}
         }
+    }
+    /// Why Enter must not start a run. `None` means the form is launchable.
+    fn launch_issue(&self, l: Lang) -> Option<String> {
+        if self.ot.is_some() {
+            if !self.port.is_empty() && self.port.parse::<u16>().is_err() {
+                return Some(l.pick("port must be 0-65535", "端口必须是 0-65535").into());
+            }
+            return None;
+        }
+        if !self.speed.is_empty() {
+            match self.speed.parse::<f64>() {
+                Ok(s) if s.is_finite() && s > 0.0 => {}
+                _ => {
+                    return Some(
+                        l.pick(
+                            "speed must be a number greater than 0",
+                            "速度必须是大于 0 的数字",
+                        )
+                        .into(),
+                    )
+                }
+            }
+        }
+        if !self.port.is_empty() && self.port.parse::<u16>().is_err() {
+            return Some(l.pick("port must be 0-65535", "端口必须是 0-65535").into());
+        }
+        let missing = |en: &str, zh: &str| Some(l.pick(en, zh).to_string());
+        if let Some(msg) = match self.target.as_str() {
+            "stdout" => None,
+            "file" if self.url.trim().is_empty() => missing("enter a file path", "填写文件路径"),
+            "splunk" if self.url.trim().is_empty() || self.token.trim().is_empty() => missing(
+                "splunk needs a HEC url and token",
+                "Splunk 需要 HEC 地址和 token",
+            ),
+            "elastic" | "prometheus" | "http" if self.url.trim().is_empty() => {
+                missing("enter a url", "填写 URL")
+            }
+            "mqtt" | "kafka" | "snmp" | "qradar" | "syslog" | "zabbix" | "netflow" | "ipfix"
+            | "dns"
+                if self.host.trim().is_empty() =>
+            {
+                missing("enter a host", "填写主机")
+            }
+            _ => None,
+        } {
+            return Some(msg);
+        }
+        let pack = if self.pack.is_empty() {
+            emit::default_pack(kind_of(&self.target)).to_string()
+        } else {
+            self.pack.clone()
+        };
+        emit::mismatch_reason(kind_of(&self.target), &pack)
     }
     /// CLI arguments (without the program name) equivalent to this form.
     fn args(&self) -> Vec<String> {
@@ -597,7 +778,16 @@ impl Form {
             a.push("--tui".into());
             return a;
         }
-        a.extend(["run", "--scenario", &self.scenario, "--target", &self.target].map(String::from));
+        a.extend(
+            [
+                "run",
+                "--scenario",
+                &self.scenario,
+                "--target",
+                &self.target,
+            ]
+            .map(String::from),
+        );
         for &f in fields_for(&self.target) {
             match f {
                 Field::Host => opt(&mut a, "--host", &self.host),
@@ -656,7 +846,10 @@ fn copy_to_clipboard(text: &str) -> bool {
         else {
             return false;
         };
-        let wrote = child.stdin.take().is_some_and(|mut i| i.write_all(text.as_bytes()).is_ok());
+        let wrote = child
+            .stdin
+            .take()
+            .is_some_and(|mut i| i.write_all(text.as_bytes()).is_ok());
         child.wait().is_ok_and(|s| s.success()) && wrote
     })
 }
@@ -665,7 +858,11 @@ fn copy_status(text: &str, l: Lang) -> String {
     if copy_to_clipboard(text) {
         format!("{}: {text}", l.pick("copied", "已复制"))
     } else {
-        l.pick("copy failed (no clipboard tool found)", "复制失败 (未找到剪贴板工具)").to_string()
+        l.pick(
+            "copy failed (no clipboard tool found)",
+            "复制失败 (未找到剪贴板工具)",
+        )
+        .to_string()
     }
 }
 
@@ -674,8 +871,9 @@ fn command_line(args: &[String]) -> String {
     let mut s = String::from("rst-traffic");
     for a in args {
         // ponytail: wraps in quotes, doesn't escape embedded quotes
-        if a.is_empty() || a.contains(char::is_whitespace) {
-            s.push_str(&format!(" \"{a}\""));
+        if a.is_empty() || a.contains(char::is_whitespace) || a.contains('"') || a.contains('\\') {
+            let escaped = a.replace('\\', "\\\\").replace('"', "\\\"");
+            s.push_str(&format!(" \"{escaped}\""));
         } else {
             s.push(' ');
             s.push_str(a);
@@ -703,7 +901,10 @@ fn exec(cmd: crate::cli::Command, l: Lang) -> Result<()> {
             let r = crate::run(a);
             if plain {
                 // ponytail: plain runs can only be aborted with Ctrl-C (exits the app)
-                eprint!("\n{}", l.pick("press Enter to return to the menu", "按回车返回菜单"));
+                eprint!(
+                    "\n{}",
+                    l.pick("press Enter to return to the menu", "按回车返回菜单")
+                );
                 let _ = std::io::stdin().read_line(&mut String::new());
             }
             r
@@ -747,7 +948,9 @@ struct App {
 
 impl App {
     fn open_form(&mut self) {
-        let Some(item) = self.items.get(self.item_idx) else { return };
+        let Some(item) = self.items.get(self.item_idx) else {
+            return;
+        };
         let mut f = Form::new();
         match self.cat() {
             Category::Scenarios => f.scenario = item.key.clone(),
@@ -770,7 +973,15 @@ impl App {
         let text = is_text(field);
         match code {
             KeyCode::Esc => self.form = None,
-            KeyCode::Enter => self.launch = Some(f.args()),
+            KeyCode::Enter => {
+                let issue = f.launch_issue(self.lang);
+                let args = f.args();
+                if let Some(msg) = issue {
+                    self.status = msg;
+                } else {
+                    self.launch = Some(args);
+                }
+            }
             KeyCode::Up => f.row = step(f.row, f.rows().len(), -1),
             KeyCode::Down | KeyCode::Tab => f.row = step(f.row, f.rows().len(), 1),
             KeyCode::Left => f.cycle(field, -1),
@@ -793,9 +1004,7 @@ impl App {
     }
     fn enter(&mut self) {
         match self.level {
-            Level::Cats if self.cat_idx == CATEGORIES.len() => {
-                self.lang = self.lang.toggle()
-            }
+            Level::Cats if self.cat_idx == CATEGORIES.len() => self.lang = self.lang.toggle(),
             Level::Cats => {
                 self.all = items_for(self.cat());
                 self.set_query(String::new());
@@ -884,7 +1093,9 @@ impl App {
             Level::Cats => self.cat_idx = step(self.cat_idx, CATEGORIES.len() + 1, d),
             Level::Items => self.item_idx = step(self.item_idx, self.items.len(), d),
             Level::Detail => {
-                self.scroll = self.scroll.saturating_add_signed(d.clamp(-9999, 9999) as i16)
+                self.scroll = self
+                    .scroll
+                    .saturating_add_signed(d.clamp(-9999, 9999) as i16)
             }
         }
     }
@@ -930,7 +1141,9 @@ fn filter_items(all: &[Item], q: &str) -> Vec<Item> {
     let q = q.to_lowercase();
     all.iter()
         .filter(|it| {
-            [&it.title, &it.desc_en, &it.desc_zh].iter().any(|s| s.to_lowercase().contains(&q))
+            [&it.title, &it.desc_en, &it.desc_zh]
+                .iter()
+                .any(|s| s.to_lowercase().contains(&q))
         })
         .cloned()
         .collect()
@@ -960,7 +1173,10 @@ mod tests {
     #[test]
     fn form_shows_only_fields_the_target_reads() {
         assert!(fields_for("stdout").is_empty());
-        assert_eq!(fields_for("splunk"), &[Field::Url, Field::Token, Field::Insecure]);
+        assert_eq!(
+            fields_for("splunk"),
+            &[Field::Url, Field::Token, Field::Insecure]
+        );
         assert_eq!(fields_for("qradar"), &[Field::Host, Field::Port]);
         // every target in the menu gets a field set
         for it in target_items() {
@@ -973,7 +1189,11 @@ mod tests {
         for it in target_items() {
             for &f in fields_for(&it.key) {
                 if f != Field::Insecure {
-                    assert!(field_example(f, &it.key, Lang::Zh).is_some(), "{} {f:?}", it.key);
+                    assert!(
+                        field_example(f, &it.key, Lang::Zh).is_some(),
+                        "{} {f:?}",
+                        it.key
+                    );
                 }
             }
         }
@@ -996,14 +1216,48 @@ mod tests {
             command_line(&f.args()),
             "rst-traffic run --scenario apt-intrusion --target splunk --url https://s:8088 --token \"a b\" --insecure --tui"
         );
+        f.token = "a\"b".into();
+        assert!(
+            command_line(&f.args()).contains("--token \"a\\\"b\""),
+            "{}",
+            command_line(&f.args())
+        );
+        f.token = "a b".into();
+        assert_eq!(
+            command_line(&f.args()),
+            "rst-traffic run --scenario apt-intrusion --target splunk --url https://s:8088 --token \"a b\" --insecure --tui"
+        );
         assert!(parse_launch(&f.args()).is_ok());
         f.speed = "fast".into();
         assert!(parse_launch(&f.args()).is_err());
+        assert!(f.launch_issue(Lang::En).unwrap().contains("speed"));
+        f.speed = "10".into();
+        f.target = "qradar".into();
+        f.host.clear();
+        assert!(f.launch_issue(Lang::Zh).unwrap().contains("主机"));
+        f.host = "10.0.0.1".into();
+        f.pack = "netflow".into();
+        assert!(f.launch_issue(Lang::En).unwrap().contains("cannot deliver"));
+        f.pack.clear();
+        assert!(
+            f.launch_issue(Lang::En).is_none(),
+            "default pack for qradar is usable"
+        );
+
+        let mut file = Form::new();
+        file.target = "file".into();
+        assert!(file.launch_issue(Lang::En).unwrap().contains("file path"));
+        file.url = "out.log".into();
+        file.pack = "ipfix".into();
+        assert!(file.launch_issue(Lang::En).is_some());
 
         let mut o = Form::new();
         o.ot = Some("opc-ua".into());
         o.port = "4840".into();
-        assert!(matches!(parse_launch(&o.args()), Ok(crate::cli::Command::Ot(_))));
+        assert!(matches!(
+            parse_launch(&o.args()),
+            Ok(crate::cli::Command::Ot(_))
+        ));
     }
 
     #[test]
@@ -1095,7 +1349,8 @@ pub fn run() -> Result<()> {
     let orig = crossterm::terminal::size().ok();
     let resized = match orig {
         Some((c, r)) if c < WANT_COLS => {
-            crossterm::execute!(stdout(), crossterm::terminal::SetSize(WANT_COLS, r.max(40))).is_ok()
+            crossterm::execute!(stdout(), crossterm::terminal::SetSize(WANT_COLS, r.max(40)))
+                .is_ok()
         }
         _ => false,
     };
@@ -1128,7 +1383,11 @@ pub fn run() -> Result<()> {
                     lang_tag
                 ))
                 .block(Block::default().borders(Borders::ALL))
-                .style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD));
+                .style(
+                    Style::default()
+                        .fg(Color::Cyan)
+                        .add_modifier(Modifier::BOLD),
+                );
                 f.render_widget(header, chunks[0]);
 
                 // body depends on level
@@ -1187,8 +1446,11 @@ pub fn run() -> Result<()> {
                                 ListItem::new(line).style(row_style(sel))
                             })
                             .collect();
-                        let list = List::new(items)
-                            .block(Block::default().borders(Borders::ALL).title(format!(" {title} ")));
+                        let list = List::new(items).block(
+                            Block::default()
+                                .borders(Borders::ALL)
+                                .title(format!(" {title} ")),
+                        );
                         f.render_widget(list, chunks[1]);
                     }
                     Level::Detail if app.form.is_some() => {
@@ -1200,7 +1462,11 @@ pub fn run() -> Result<()> {
                             let cursor = if sel && is_text(fld) { "_" } else { "" };
                             let value = fm.value(fld, l);
                             let mut spans = vec![Span::styled(
-                                format!("{} {:<14} {value}{cursor}", mark(sel), field_label(fld, &fm.target, l)),
+                                format!(
+                                    "{} {:<14} {value}{cursor}",
+                                    mark(sel),
+                                    field_label(fld, &fm.target, l)
+                                ),
                                 row_style(sel),
                             )];
                             if value.is_empty() {
@@ -1225,25 +1491,19 @@ pub fn run() -> Result<()> {
                             lines.extend(fm.preview.iter().map(|s| Line::from(format!("  {s}"))));
                         }
                         let p = Paragraph::new(lines)
-                            .block(Block::default().borders(Borders::ALL).title(format!(
-                                " {} — {what} ",
-                                l.pick("run", "运行")
-                            )))
+                            .block(
+                                Block::default()
+                                    .borders(Borders::ALL)
+                                    .title(format!(" {} — {what} ", l.pick("run", "运行"))),
+                            )
                             .wrap(Wrap { trim: false });
                         f.render_widget(p, chunks[1]);
                     }
                     Level::Detail => {
                         let it = &app.items[app.item_idx];
                         let mut body = String::new();
-                        body.push_str(&format!(
-                            "{}\n{}: {}   {}: {}\n\n",
-                            it.title,
-                            l.pick("id", "标识"),
-                            it.key,
-                            l.pick("category", "分类"),
-                            app.cat().name(l)
-                        ));
-                        body.push_str(&format!("{}\n\n", it.desc(l)));
+                        // Title is the id; the category is the screen we just left.
+                        body.push_str(&format!("{}\n\n{}\n\n", it.title, it.desc(l)));
                         body.push_str(&format!(
                             "{}:\n  rst-traffic {}\n\n",
                             l.pick("command (c to copy)", "命令 (c 复制)"),
@@ -1267,10 +1527,11 @@ pub fn run() -> Result<()> {
                             }
                         }
                         let p = Paragraph::new(body)
-                            .block(Block::default().borders(Borders::ALL).title(format!(
-                                " {} ",
-                                l.pick("details", "详情")
-                            )))
+                            .block(
+                                Block::default()
+                                    .borders(Borders::ALL)
+                                    .title(format!(" {} ", l.pick("details", "详情"))),
+                            )
                             // no wrap: one event per line; ←/→ scrolls sideways
                             .scroll((app.scroll, app.hscroll));
                         f.render_widget(p, chunks[1]);
@@ -1447,7 +1708,9 @@ fn mark(selected: bool) -> &'static str {
 fn row_style(selected: bool) -> ratatui::style::Style {
     use ratatui::style::{Color, Modifier, Style};
     if selected {
-        Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD)
+        Style::default()
+            .fg(Color::Yellow)
+            .add_modifier(Modifier::BOLD)
     } else {
         Style::default().fg(Color::Gray)
     }

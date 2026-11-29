@@ -18,14 +18,32 @@ const STEADY_METRICS: &str = include_str!("steady-metrics.yaml");
 /// Names of the built-in scenarios.
 pub fn builtins() -> Vec<(&'static str, &'static str)> {
     vec![
-        ("apt-intrusion", "9-stage MITRE-tagged intrusion (QRadar-verified)"),
+        (
+            "apt-intrusion",
+            "9-stage MITRE-tagged intrusion (QRadar-verified)",
+        ),
         ("noise", "steady-state benign background noise"),
         ("weblog", "steady-state Apache web access/error noise"),
-        ("atomic-red-team", "per-technique Atomic Red Team mini-scenarios (MITRE-tagged)"),
-        ("security-content", "8-stage splunk/security_content detection-aligned scenario (MITRE-tagged)"),
-        ("caldera", "Caldera 'Ransack' adversary: discover -> collect -> stage -> exfil (MITRE-tagged)"),
-        ("flightsim-dns", "DNS telemetry: DGA beacon, DNS tunneling, periodic queries (MITRE-tagged)"),
-        ("steady-metrics", "steady-state metrics: fixed series, monotonic counters, random-walk gauges"),
+        (
+            "atomic-red-team",
+            "per-technique Atomic Red Team mini-scenarios (MITRE-tagged)",
+        ),
+        (
+            "security-content",
+            "8-stage splunk/security_content detection-aligned scenario (MITRE-tagged)",
+        ),
+        (
+            "caldera",
+            "Caldera 'Ransack' adversary: discover -> collect -> stage -> exfil (MITRE-tagged)",
+        ),
+        (
+            "flightsim-dns",
+            "DNS telemetry: DGA beacon, DNS tunneling, periodic queries (MITRE-tagged)",
+        ),
+        (
+            "steady-metrics",
+            "steady-state metrics: fixed series, monotonic counters, random-walk gauges",
+        ),
     ]
 }
 
@@ -48,8 +66,9 @@ fn builtin_src(name: &str) -> Option<&'static str> {
 pub fn load(name_or_path: &str) -> Result<Scenario> {
     let src: String = match builtin_src(name_or_path) {
         Some(s) => s.to_string(),
-        None => std::fs::read_to_string(name_or_path)
-            .with_context(|| format!("no built-in scenario '{name_or_path}' and cannot read it as a file"))?,
+        None => std::fs::read_to_string(name_or_path).with_context(|| {
+            format!("no built-in scenario '{name_or_path}' and cannot read it as a file")
+        })?,
     };
     let mut sc: Scenario =
         serde_yaml::from_str(&src).with_context(|| format!("parsing scenario '{name_or_path}'"))?;
@@ -74,10 +93,7 @@ fn expand_markers(sc: &mut Scenario) -> Result<()> {
 }
 
 fn psenc(inner: &str) -> String {
-    let utf16: Vec<u8> = inner
-        .encode_utf16()
-        .flat_map(|u| u.to_le_bytes())
-        .collect();
+    let utf16: Vec<u8> = inner.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
     let b64 = base64::engine::general_purpose::STANDARD.encode(utf16);
     format!("powershell.exe -nop -w hidden -enc {b64}")
 }
@@ -85,13 +101,20 @@ fn psenc(inner: &str) -> String {
 /// Total atomic-event estimate for a scenario (for progress/UI). Macros are
 /// counted by their expansion size; single ops by `repeat`.
 pub fn estimate_events(sc: &Scenario) -> u64 {
+    estimate_events_filtered(sc, None)
+}
+
+/// Like [`estimate_events`], but only the stage selected by `--stage`.
+pub fn estimate_events_filtered(sc: &Scenario, only: Option<u32>) -> u64 {
     let mut n = 0u64;
     for stage in &sc.stages {
+        if only.is_some_and(|id| stage.id != id) {
+            continue;
+        }
         for step in &stage.steps {
             n += match &step.op {
                 Op::PortSweep { ports, sweeps, .. } => {
-                    let per = if ports.is_empty() { 120 } else { ports.len() as u64 };
-                    per * (*sweeps as u64)
+                    crate::engine::sweep_port_count(ports) * (*sweeps as u64)
                 }
                 Op::PasswordSpray { users, rounds, .. } => users.len() as u64 * (*rounds as u64),
                 Op::SshBrute { count, .. } => *count as u64,
@@ -148,7 +171,9 @@ fn is_mitre(m: &str) -> bool {
         Some(r) => r,
         None => return false,
     };
-    let (main, sub) = rest.split_once('.').map_or((rest, None), |(a, b)| (a, Some(b)));
+    let (main, sub) = rest
+        .split_once('.')
+        .map_or((rest, None), |(a, b)| (a, Some(b)));
     let digits = |s: &str| s.len() >= 4 && s.chars().all(|c| c.is_ascii_digit());
     if !digits(main) {
         return false;
@@ -162,7 +187,9 @@ fn is_mitre(m: &str) -> bool {
 /// Sanity-check macro arguments that would otherwise expand to nothing or panic.
 fn macro_issue(op: &Op) -> Option<String> {
     match op {
-        Op::PortSweep { sweeps, .. } if *sweeps == 0 => Some("port_sweep: sweeps must be >= 1".into()),
+        Op::PortSweep { sweeps, .. } if *sweeps == 0 => {
+            Some("port_sweep: sweeps must be >= 1".into())
+        }
         Op::PasswordSpray { users, .. } if users.is_empty() => {
             Some("password_spray: users list is empty".into())
         }
@@ -173,7 +200,9 @@ fn macro_issue(op: &Op) -> Option<String> {
         Op::Noise { count, .. } if *count == 0 => Some("noise: count must be >= 1".into()),
         Op::WebNoise { count, .. } if *count == 0 => Some("web_noise: count must be >= 1".into()),
         Op::DgaBeacon { count, .. } if *count == 0 => Some("dga_beacon: count must be >= 1".into()),
-        Op::DgaBeacon { tld, .. } if tld.trim().is_empty() => Some("dga_beacon: tld is empty".into()),
+        Op::DgaBeacon { tld, .. } if tld.trim().is_empty() => {
+            Some("dga_beacon: tld is empty".into())
+        }
         Op::DnsTunnel { messages, .. } if *messages == 0 => {
             Some("dns_tunnel: messages must be >= 1".into())
         }
@@ -187,7 +216,9 @@ fn macro_issue(op: &Op) -> Option<String> {
 /// Cannot fail; used by callers that already validated the name.
 #[allow(dead_code)]
 pub fn must_load(name: &str) -> Scenario {
-    load(name).map_err(|e| anyhow!(e)).expect("built-in scenario")
+    load(name)
+        .map_err(|e| anyhow!(e))
+        .expect("built-in scenario")
 }
 
 #[cfg(test)]
@@ -200,17 +231,50 @@ mod tests {
         assert_eq!(s.stages.len(), 9);
         assert!(estimate_events(&s) > 1000, "estimate too low");
     }
+
+    #[test]
+    fn port_sweep_estimate_matches_what_the_engine_emits() {
+        let s = load("apt-intrusion").unwrap();
+        let est = estimate_events_filtered(&s, Some(1));
+        assert_eq!(est, 118 * 4, "stage 1 is 4 sweeps of the built-in port set");
+        let mut stage = s.clone();
+        stage.stages.retain(|st| st.id == 1);
+        let pack = crate::render::get("qradar_dsm").unwrap();
+        let report = crate::engine::run(
+            &stage,
+            &mut crate::emit::stubs::NullEmitter,
+            pack.as_ref(),
+            &crate::engine::RunOpts {
+                speed: 1.0,
+                dry_run: true,
+                seed: 1,
+                stage: Some(1),
+                cancel: None,
+            },
+            |_| {},
+        )
+        .unwrap();
+        assert_eq!(report.emitted, est);
+        assert_eq!(report.skipped, 0);
+    }
     #[test]
     fn steady_metrics_counter_is_monotonic() {
         use crate::model::Op;
-        use crate::render::{metrics::{samples, Kind}, RenderCtx};
+        use crate::render::{
+            metrics::{samples, Kind},
+            RenderCtx,
+        };
         let s = load("steady-metrics").unwrap();
         let op = &s.stages[0].steps[0].op;
         assert!(matches!(op, Op::NetTraffic { .. }));
         let mut ctx = RenderCtx::new(7);
         let mut prev = 0.0;
         for _ in 0..5 {
-            let v = samples(op, &mut ctx).iter().find(|m| m.kind == Kind::Counter).unwrap().value;
+            let v = samples(op, &mut ctx)
+                .iter()
+                .find(|m| m.kind == Kind::Counter)
+                .unwrap()
+                .value;
             assert!(v > prev, "counter not increasing: {prev} -> {v}");
             prev = v;
         }
@@ -224,14 +288,20 @@ mod tests {
         let s = load("atomic-red-team").unwrap();
         assert_eq!(s.stages.len(), 5);
         // every stage carries its ATT&CK T-ID
-        assert!(s.stages.iter().all(|st| st.mitre.iter().any(|m| m.starts_with('T'))));
+        assert!(s
+            .stages
+            .iter()
+            .all(|st| st.mitre.iter().any(|m| m.starts_with('T'))));
     }
     #[test]
     fn security_content_loads() {
         let s = load("security-content").unwrap();
         assert_eq!(s.stages.len(), 8);
         // every stage carries its detection's ATT&CK T-ID
-        assert!(s.stages.iter().all(|st| st.mitre.iter().any(|m| m.starts_with('T'))));
+        assert!(s
+            .stages
+            .iter()
+            .all(|st| st.mitre.iter().any(|m| m.starts_with('T'))));
     }
     #[test]
     fn psenc_expanded() {
@@ -247,7 +317,10 @@ mod tests {
         let s = load("caldera").unwrap();
         assert_eq!(s.stages.len(), 3);
         // every stage carries its ATT&CK T-ID
-        assert!(s.stages.iter().all(|st| st.mitre.iter().any(|m| m.starts_with('T'))));
+        assert!(s
+            .stages
+            .iter()
+            .all(|st| st.mitre.iter().any(|m| m.starts_with('T'))));
     }
     #[test]
     fn unknown_scenario_errors() {
@@ -257,7 +330,10 @@ mod tests {
     fn flightsim_dns_loads() {
         let s = load("flightsim-dns").unwrap();
         assert!(!s.stages.is_empty());
-        assert!(s.stages.iter().all(|st| st.mitre.iter().any(|m| m.starts_with('T'))));
+        assert!(s
+            .stages
+            .iter()
+            .all(|st| st.mitre.iter().any(|m| m.starts_with('T'))));
         assert!(estimate_events(&s) > 0);
     }
 
@@ -310,14 +386,24 @@ stages:
         let sc: Scenario = serde_yaml::from_str(src).unwrap();
         let issues = validate(&sc);
         assert!(issues.iter().any(|i| i.contains("mitre")), "{issues:?}");
-        assert!(issues.iter().any(|i| i.contains("users list is empty")), "{issues:?}");
-        assert!(issues.iter().any(|i| i.contains("duplicate stage id")), "{issues:?}");
-        assert!(issues.iter().any(|i| i.contains("count must be")), "{issues:?}");
+        assert!(
+            issues.iter().any(|i| i.contains("users list is empty")),
+            "{issues:?}"
+        );
+        assert!(
+            issues.iter().any(|i| i.contains("duplicate stage id")),
+            "{issues:?}"
+        );
+        assert!(
+            issues.iter().any(|i| i.contains("count must be")),
+            "{issues:?}"
+        );
     }
 
     #[test]
     fn invalid_op_variant_fails_to_parse() {
-        let src = "name: x\nstages:\n  - id: 1\n    name: s\n    steps:\n      - do: not_a_real_op\n";
+        let src =
+            "name: x\nstages:\n  - id: 1\n    name: s\n    steps:\n      - do: not_a_real_op\n";
         assert!(serde_yaml::from_str::<Scenario>(src).is_err());
     }
 }

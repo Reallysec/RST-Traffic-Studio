@@ -10,6 +10,7 @@ use std::net::{TcpStream, ToSocketAddrs, UdpSocket};
 use std::time::Duration;
 
 pub struct SyslogEmitter {
+    kind: super::TargetKind,
     proto: Proto,
     addr: String,
     udp: Option<UdpSocket>,
@@ -43,6 +44,7 @@ impl SyslogEmitter {
             }
         };
         Ok(SyslogEmitter {
+            kind: cfg.kind,
             proto: cfg.proto,
             addr,
             udp,
@@ -56,10 +58,9 @@ impl SyslogEmitter {
 
 impl Emitter for SyslogEmitter {
     fn deliver(&mut self, r: &Rendered) -> Result<()> {
-        let line = match r {
-            Rendered::Line(l) => l,
-            Rendered::Skip => return Ok(()),
-            _ => bail!("qradar syslog expects a rendered Line"),
+        super::ensure_shape(self.kind, r)?;
+        let Rendered::Line(line) = r else {
+            return Ok(());
         };
         match self.proto {
             Proto::Udp => {

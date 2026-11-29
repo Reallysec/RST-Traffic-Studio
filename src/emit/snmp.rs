@@ -23,11 +23,7 @@ fn encode_length(len: usize) -> Vec<u8> {
         vec![len as u8]
     } else {
         let bytes = len.to_be_bytes();
-        let trimmed: Vec<u8> = bytes
-            .iter()
-            .skip_while(|&&b| b == 0)
-            .copied()
-            .collect();
+        let trimmed: Vec<u8> = bytes.iter().skip_while(|&&b| b == 0).copied().collect();
         let mut out = vec![0x80 | trimmed.len() as u8];
         out.extend(trimmed);
         out
@@ -200,6 +196,7 @@ impl SnmpTrapEmitter {
 
 impl Emitter for SnmpTrapEmitter {
     fn deliver(&mut self, r: &Rendered) -> Result<()> {
+        super::ensure_shape(super::TargetKind::Snmp, r)?;
         let text = match r {
             Rendered::Line(l) => l.clone(),
             Rendered::Hec { event, .. } => event.clone(),
@@ -279,7 +276,10 @@ mod tests {
     #[test]
     fn counter32_minimal_encoding() {
         assert_eq!(counter32(0), vec![0x41, 0x01, 0x00]);
-        assert_eq!(counter32(762_888_510), vec![0x41, 0x04, 0x2D, 0x78, 0xC1, 0x3E]);
+        assert_eq!(
+            counter32(762_888_510),
+            vec![0x41, 0x04, 0x2D, 0x78, 0xC1, 0x3E]
+        );
     }
 
     #[test]
@@ -292,8 +292,12 @@ mod tests {
     #[test]
     fn trap_contains_system_group_and_iftable_varbinds() {
         let dgram = build_trap("public", 1, 1000, "hello");
-        assert!(dgram.windows(SYS_DESCR.len()).any(|w| w == SYS_DESCR.as_bytes()));
-        assert!(dgram.windows(SYS_NAME.len()).any(|w| w == SYS_NAME.as_bytes()));
+        assert!(dgram
+            .windows(SYS_DESCR.len())
+            .any(|w| w == SYS_DESCR.as_bytes()));
+        assert!(dgram
+            .windows(SYS_NAME.len())
+            .any(|w| w == SYS_NAME.as_bytes()));
         // sysDescr/sysName/ifInOctets OIDs must each appear encoded in the datagram.
         for expected in [SYS_DESCR_OID, SYS_NAME_OID, IF_IN_OCTETS_ETH0_OID] {
             let needle = oid(expected);
