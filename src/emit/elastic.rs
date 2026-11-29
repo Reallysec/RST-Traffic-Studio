@@ -50,7 +50,10 @@ impl ElasticEmitter {
         })
     }
 
-    fn auth_headers(&self, rb: reqwest::blocking::RequestBuilder) -> reqwest::blocking::RequestBuilder {
+    fn auth_headers(
+        &self,
+        rb: reqwest::blocking::RequestBuilder,
+    ) -> reqwest::blocking::RequestBuilder {
         match &self.auth {
             Some(Auth::Basic(u, p)) => rb.basic_auth(u, Some(p)),
             Some(Auth::ApiKey(k)) => rb.header("Authorization", format!("ApiKey {k}")),
@@ -61,9 +64,11 @@ impl ElasticEmitter {
 
 impl Emitter for ElasticEmitter {
     fn deliver(&mut self, r: &Rendered) -> Result<()> {
+        super::ensure_shape(super::TargetKind::Elastic, r)?;
         if let Rendered::Json(doc) = r {
             // Bulk: action line then source line.
-            self.buf.push(format!(r#"{{"index":{{"_index":"{}"}}}}"#, self.index));
+            self.buf
+                .push(format!(r#"{{"index":{{"_index":"{}"}}}}"#, self.index));
             self.buf.push(doc.to_string());
             if self.buf.len() >= BATCH * 2 {
                 self.flush()?;
@@ -77,7 +82,6 @@ impl Emitter for ElasticEmitter {
         }
         let mut body = self.buf.join("\n");
         body.push('\n'); // _bulk requires a trailing newline
-        self.buf.clear();
         let endpoint = format!("{}/_bulk", self.url.trim_end_matches('/'));
         let resp = self
             .auth_headers(self.client.post(&endpoint))
@@ -88,13 +92,19 @@ impl Emitter for ElasticEmitter {
         if !resp.status().is_success() {
             let status = resp.status();
             let text = resp.text().unwrap_or_default();
-            bail!("Elastic bulk HTTP {status}: {text}");
+            bail!(
+                "Elastic bulk HTTP {status}: {text} — {} events were not delivered",
+                self.buf.len() / 2
+            );
         }
-        // Check for per-item errors flagged in the bulk response.
-        let body: serde_json::Value = resp.json().unwrap_or_default();
+        // A 2xx that isn't the bulk JSON is not proof the documents landed.
+        let body: serde_json::Value = resp.json().map_err(|e| {
+            anyhow!("Elastic bulk response was not JSON ({e}); events were not confirmed")
+        })?;
         if body["errors"].as_bool() == Some(true) {
-            bail!("Elastic bulk reported item errors (check mappings)");
+            bail!("Elastic bulk reported item errors (check mappings); events were not confirmed");
         }
+        self.buf.clear();
         Ok(())
     }
     fn test(&self) -> Result<String> {

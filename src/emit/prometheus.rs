@@ -69,7 +69,8 @@ impl PrometheusEmitter {
     fn post(&self, series: Vec<TimeSeries>) -> Result<reqwest::blocking::Response> {
         let req = WriteRequest { timeseries: series };
         let mut proto = Vec::new();
-        req.encode(&mut proto).map_err(|e| anyhow!("protobuf encode: {e}"))?;
+        req.encode(&mut proto)
+            .map_err(|e| anyhow!("protobuf encode: {e}"))?;
         let compressed = snap::raw::Encoder::new()
             .compress_vec(&proto)
             .map_err(|e| anyhow!("snappy compress: {e}"))?;
@@ -112,6 +113,7 @@ fn build_series(name: &str, labels: &[(String, String)], value: f64) -> TimeSeri
 
 impl Emitter for PrometheusEmitter {
     fn deliver(&mut self, r: &Rendered) -> Result<()> {
+        super::ensure_shape(super::TargetKind::Prometheus, r)?;
         if let Rendered::Metric(samples) = r {
             for (name, labels, value) in samples {
                 self.buf.push(build_series(name, labels, *value));
@@ -126,14 +128,16 @@ impl Emitter for PrometheusEmitter {
         if self.buf.is_empty() {
             return Ok(());
         }
-        let series = std::mem::take(&mut self.buf);
+        let series = self.buf.clone();
+        let n = series.len();
         let resp = self.post(series)?;
         let status = resp.status();
         if status.is_success() || status.as_u16() == 204 {
+            self.buf.clear();
             Ok(())
         } else {
             let text = resp.text().unwrap_or_default();
-            bail!("remote-write HTTP {status}: {text}")
+            bail!("remote-write HTTP {status}: {text} — {n} samples were not delivered")
         }
     }
     fn test(&self) -> Result<String> {
@@ -158,7 +162,9 @@ mod tests {
         let ts = build_series("node_x", &[("instance".into(), "h1".into())], 3.0);
         // __name__ present and labels sorted.
         assert_eq!(ts.labels[0].name, "__name__");
-        let req = WriteRequest { timeseries: vec![ts] };
+        let req = WriteRequest {
+            timeseries: vec![ts],
+        };
         let mut b = Vec::new();
         req.encode(&mut b).unwrap();
         assert!(!b.is_empty());

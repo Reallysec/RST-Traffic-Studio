@@ -98,10 +98,7 @@ rst-traffic run --target http   --url http://loki:3100/loki/api/v1/push
 rst-traffic run --target file   --url ./chain.log --pack leef  # 存下来以后回放
 ```
 
-### 尚未实现（已规划，欢迎补）
-- **MQTT** 发布（`rumqttc`）、**Kafka**（`rdkafka`/`rskafka`）、**SNMP trap**（手写 v2c BER 或 `csnmp`）、**NetFlow v5/v9/IPFIX**（手写二进制）——各一个 emitter。
-- GELF、StatsD、InfluxDB line 已完成（见上方 format-packs；配 `--target syslog`/`http`/`file`）。
-- **OT / ICS**（Modbus、DNP3、OPC-UA、IEC-104）与老旧传感器协议——属于不同 *modality*：工业协议会话，不是日志行。工量较大（要加协议层 + `ot` modality），不在当前事件/指标模型内。
+MQTT、Kafka、SNMP trap、NetFlow v5、IPFIX、DNS 查询，以及 OT 端点（Modbus、DNP3、OPC-UA、IEC-104）已经实现。以 `rst-traffic list` 为准。
 
 ## 测试
 

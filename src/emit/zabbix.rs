@@ -74,6 +74,7 @@ impl ZabbixEmitter {
 
 impl Emitter for ZabbixEmitter {
     fn deliver(&mut self, r: &Rendered) -> Result<()> {
+        super::ensure_shape(super::TargetKind::Zabbix, r)?;
         if let Rendered::Metric(samples) = r {
             for (name, labels, value) in samples {
                 let host = labels
@@ -98,14 +99,22 @@ impl Emitter for ZabbixEmitter {
         if self.buf.is_empty() {
             return Ok(());
         }
-        let data = std::mem::take(&mut self.buf);
+        let data = self.buf.clone();
         self.send_payload(&data)?;
+        self.buf.clear();
         Ok(())
     }
     fn test(&self) -> Result<String> {
         // A trapper has no ping; send an empty sender-data batch and read the reply.
         match self.send_payload(&[]) {
-            Ok(info) => Ok(format!("Zabbix trapper OK: {}", if info.is_empty() { "(empty batch accepted)" } else { &info })),
+            Ok(info) => Ok(format!(
+                "Zabbix trapper OK: {}",
+                if info.is_empty() {
+                    "(empty batch accepted)"
+                } else {
+                    &info
+                }
+            )),
             Err(e) => Err(e),
         }
     }

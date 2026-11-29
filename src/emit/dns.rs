@@ -4,7 +4,7 @@
 
 use super::{require_host, Emitter, TargetConfig};
 use crate::render::Rendered;
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, bail, Result};
 use std::net::UdpSocket;
 
 pub struct DnsEmitter {
@@ -18,7 +18,8 @@ impl DnsEmitter {
         let port = cfg.port.unwrap_or(53);
         let addr = format!("{host}:{port}");
         let sock = UdpSocket::bind("0.0.0.0:0")?;
-        sock.connect(&addr).map_err(|e| anyhow!("udp connect {addr}: {e}"))?;
+        sock.connect(&addr)
+            .map_err(|e| anyhow!("udp connect {addr}: {e}"))?;
         Ok(DnsEmitter { sock, addr })
     }
 }
@@ -46,27 +47,35 @@ fn build_query(id: u16, qname: &str, qtype: u16) -> Vec<u8> {
     pkt
 }
 
-fn qtype_code(qtype: &str) -> u16 {
+fn qtype_code(qtype: &str) -> Result<u16> {
     match qtype {
-        "TXT" => 16,
-        _ => 1, // A
+        "A" | "a" => Ok(1),
+        "AAAA" | "aaaa" => Ok(28),
+        "TXT" | "txt" => Ok(16),
+        other => bail!(
+            "dns query type '{other}' is not sent (expected A, AAAA or TXT). The dns pack emits lines like \"A name.example\"."
+        ),
     }
 }
 
 impl Emitter for DnsEmitter {
     fn deliver(&mut self, r: &Rendered) -> Result<()> {
-        let line = match r {
-            Rendered::Line(l) => l,
-            Rendered::Skip => return Ok(()),
-            _ => return Err(anyhow!("dns emitter expects a rendered Line")),
+        super::ensure_shape(super::TargetKind::Dns, r)?;
+        let Rendered::Line(line) = r else {
+            return Ok(());
         };
-        let (qtype, qname) = line.split_once(' ').ok_or_else(|| anyhow!("malformed dns line: {line}"))?;
+        let (qtype, qname) = line
+            .split_once(' ')
+            .ok_or_else(|| anyhow!("dns emitter expects \"QTYPE qname\", got {line}"))?;
+        if qname.is_empty() || qname.contains(char::is_whitespace) {
+            bail!("dns qname must be a single domain name, got {qname}");
+        }
         // ponytail: query id is the low bits of the counter, not a CSPRNG — fine for lab traffic.
         let id = (std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.subsec_nanos())
             .unwrap_or(0)) as u16;
-        let pkt = build_query(id, qname, qtype_code(qtype));
+        let pkt = build_query(id, qname, qtype_code(qtype)?);
         self.sock.send(&pkt)?;
         Ok(())
     }
@@ -101,7 +110,8 @@ mod tests {
 
     #[test]
     fn qtype_codes() {
-        assert_eq!(qtype_code("A"), 1);
-        assert_eq!(qtype_code("TXT"), 16);
+        assert_eq!(qtype_code("A").unwrap(), 1);
+        assert_eq!(qtype_code("TXT").unwrap(), 16);
+        assert!(qtype_code("<166>Nov").is_err());
     }
 }
