@@ -6,7 +6,7 @@ use crate::emit::Emitter;
 use crate::engine::{self, Progress, RunOpts};
 use crate::model::Scenario;
 use crate::render::FormatPack;
-use anyhow::Result;
+use anyhow::{anyhow, Result};
 use std::sync::mpsc;
 
 // ── plain runner ────────────────────────────────────────────────────────────
@@ -23,12 +23,22 @@ pub fn run_plain(
     emitter: &mut dyn Emitter,
     pack: &dyn FormatPack,
     opts: &RunOpts,
-) -> Result<u64> {
-    let mode = if opts.dry_run { "DRY-RUN (nothing sent)" } else { "LIVE" };
+) -> Result<engine::RunReport> {
+    let mode = if opts.dry_run {
+        "DRY-RUN (nothing sent)"
+    } else {
+        "LIVE"
+    };
     eprintln!("{BOLD}scenario:{RESET} {} — {mode}", sc.name);
     engine::run(sc, emitter, pack, opts, |p| match p {
         Progress::Stage {
-            id, name, mitre, note, idx, total, ..
+            id,
+            name,
+            mitre,
+            note,
+            idx,
+            total,
+            ..
         } => {
             let tags = if mitre.is_empty() {
                 String::new()
@@ -44,17 +54,22 @@ pub fn run_plain(
                 eprintln!("  {DIM}{}{RESET}", note.trim());
             }
         }
-        Progress::Event { preview, emitted, .. } => {
+        Progress::Event { wire, emitted, .. } => {
             if opts.dry_run {
-                println!("{preview}");
+                // Full wire text, including tabs. The TUI preview is truncated.
+                println!("{wire}");
             } else {
-                eprint!("\r  {GREEN}{emitted}{RESET} events sent");
+                // "queued" until flush succeeds. The success line below says "sent".
+                eprint!("\r  {GREEN}queued {emitted}{RESET}");
             }
         }
     })
-    .inspect(|n| {
+    .inspect(|report| {
         if !opts.dry_run {
-            eprintln!("\r  {GREEN}{BOLD}{n} events sent{RESET}          ");
+            eprintln!(
+                "\r  {GREEN}{BOLD}{} events sent{RESET}          ",
+                report.emitted
+            );
         }
     })
 }
@@ -78,13 +93,17 @@ pub fn run_tui(
     emitter: &mut dyn Emitter,
     pack: &dyn FormatPack,
     opts: &RunOpts,
-) -> Result<u64> {
+) -> Result<engine::RunReport> {
     use crossterm::event::{self, Event, KeyCode, KeyEventKind};
-    use crossterm::terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen};
     use crossterm::execute;
+    use crossterm::terminal::{
+        disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
+    };
     use ratatui::prelude::*;
     use ratatui::widgets::{Block, Borders, List, ListItem, Paragraph, Wrap};
     use std::io::stdout;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
     use std::time::Duration;
 
     let stages: Vec<StageInfo> = sc
@@ -99,8 +118,11 @@ pub fn run_tui(
         .collect();
 
     let (tx, rx) = mpsc::channel::<Msg>();
-    let total_est = crate::scenario::estimate_events(sc);
+    let total_est = crate::scenario::estimate_events_filtered(sc, opts.stage);
     let title = sc.name.clone();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let mut engine_opts = opts.clone();
+    engine_opts.cancel = Some(Arc::clone(&cancel));
 
     enable_raw_mode()?;
     let mut out = stdout();
@@ -115,25 +137,28 @@ pub fn run_tui(
     let mut final_total = 0u64;
 
     // Engine runs in a scoped thread; UI stays on the main thread.
-    let result = std::thread::scope(|scope| -> Result<u64> {
+    let result = std::thread::scope(|scope| -> Result<engine::RunReport> {
         let tx2 = tx.clone();
         let engine_handle = scope.spawn(move || {
-            let r = engine::run(sc, emitter, pack, opts, |p| match p {
+            let r = engine::run(sc, emitter, pack, &engine_opts, |p| match p {
                 Progress::Stage { note, idx, .. } => {
                     let _ = tx2.send(Msg::Stage {
                         idx,
                         note: note.to_string(),
                     });
                 }
-                Progress::Event { preview, emitted, .. } => {
+                Progress::Event {
+                    preview, emitted, ..
+                } => {
                     let _ = tx2.send(Msg::Event { preview, emitted });
                 }
             });
-            let (total, err) = match r {
-                Ok(n) => (n, None),
+            let (total, err) = match &r {
+                Ok(rep) => (rep.emitted, None),
                 Err(e) => (0, Some(e.to_string())),
             };
             let _ = tx2.send(Msg::Done { total, err });
+            r
         });
 
         loop {
@@ -144,7 +169,10 @@ pub fn run_tui(
                         cur_idx = idx;
                         cur_note = note;
                     }
-                    Msg::Event { preview, emitted: e } => {
+                    Msg::Event {
+                        preview,
+                        emitted: e,
+                    } => {
                         emitted = e;
                         if !preview.is_empty() {
                             log.push(preview);
@@ -165,7 +193,11 @@ pub fn run_tui(
                 let area = f.area();
                 let chunks = Layout::default()
                     .direction(Direction::Vertical)
-                    .constraints([Constraint::Length(3), Constraint::Min(5), Constraint::Length(3)])
+                    .constraints([
+                        Constraint::Length(3),
+                        Constraint::Min(5),
+                        Constraint::Length(3),
+                    ])
                     .split(area);
 
                 let mode = if opts.dry_run { "DRY-RUN" } else { "LIVE" };
@@ -173,7 +205,11 @@ pub fn run_tui(
                     " RST Traffic Studio — {title}  [{mode}]  events: {emitted}/~{total_est}"
                 ))
                 .block(Block::default().borders(Borders::ALL))
-                .style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD));
+                .style(
+                    Style::default()
+                        .fg(Color::Cyan)
+                        .add_modifier(Modifier::BOLD),
+                );
                 f.render_widget(header, chunks[0]);
 
                 let body = Layout::default()
@@ -185,9 +221,16 @@ pub fn run_tui(
                     .iter()
                     .enumerate()
                     .map(|(i, s)| {
-                        let marker = if done.is_some() {
-                            "✓"
-                        } else if i < cur_idx {
+                        let failed = done.as_ref().is_some_and(|inner| inner.is_some());
+                        let marker = if failed {
+                            if i < cur_idx {
+                                "✓"
+                            } else if i == cur_idx {
+                                "!"
+                            } else {
+                                " "
+                            }
+                        } else if done.is_some() || i < cur_idx {
                             "✓"
                         } else if i == cur_idx {
                             "▶"
@@ -200,8 +243,15 @@ pub fn run_tui(
                             format!("  [{}]", s.mitre.join(", "))
                         };
                         let line = format!("{marker} {}. {}{}", s.id, s.name, tags);
-                        let style = if i == cur_idx && done.is_none() {
-                            Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD)
+                        let failed = done.as_ref().is_some_and(|inner| inner.is_some());
+                        let style = if failed && i == cur_idx {
+                            Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)
+                        } else if failed && i > cur_idx {
+                            Style::default().fg(Color::DarkGray)
+                        } else if i == cur_idx && done.is_none() {
+                            Style::default()
+                                .fg(Color::Yellow)
+                                .add_modifier(Modifier::BOLD)
                         } else if i < cur_idx || done.is_some() {
                             Style::default().fg(Color::Green)
                         } else {
@@ -210,15 +260,22 @@ pub fn run_tui(
                         ListItem::new(line).style(style)
                     })
                     .collect();
-                let stage_list = List::new(items)
-                    .block(Block::default().borders(Borders::ALL).title(" stages / MITRE "));
+                let stage_list = List::new(items).block(
+                    Block::default()
+                        .borders(Borders::ALL)
+                        .title(" stages / MITRE "),
+                );
                 f.render_widget(stage_list, body[0]);
 
                 let visible = body[1].height.saturating_sub(2) as usize;
                 let start = log.len().saturating_sub(visible);
                 let tail = log[start..].join("\n");
                 let logp = Paragraph::new(tail)
-                    .block(Block::default().borders(Borders::ALL).title(" event stream "))
+                    .block(
+                        Block::default()
+                            .borders(Borders::ALL)
+                            .title(" event stream "),
+                    )
                     .wrap(Wrap { trim: false });
                 f.render_widget(logp, body[1]);
 
@@ -240,6 +297,7 @@ pub fn run_tui(
                         continue;
                     }
                     if matches!(k.code, KeyCode::Char('q') | KeyCode::Esc) {
+                        cancel.store(true, Ordering::Relaxed);
                         break;
                     }
                 }
@@ -250,8 +308,10 @@ pub fn run_tui(
             }
         }
 
-        // Ensure the engine thread is joined (scope joins automatically at end).
-        Ok(if done.is_some() { final_total } else { emitted })
+        match engine_handle.join() {
+            Ok(r) => r,
+            Err(_) => Err(anyhow!("engine thread panicked")),
+        }
     });
 
     disable_raw_mode()?;

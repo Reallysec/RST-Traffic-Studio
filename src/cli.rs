@@ -10,8 +10,9 @@ use clap::{Parser, Subcommand};
     version,
     about = "RST Traffic Studio — multi-platform security data & attack-chain traffic generator",
     long_about = "Generate steady-state security noise or replay MITRE-tagged attack chains \
-                  into Splunk (HEC) / QRadar (syslog) and, later, Elastic / Prometheus / Zabbix.\n\
-                  LAB/DEV USE ONLY — this sends synthetic traffic to authorized test systems."
+                  into a SIEM or metrics target (Splunk HEC, QRadar syslog, Elastic, Prometheus, \
+                  Zabbix, and generic sinks).\n\
+                  LAB/DEV USE ONLY — synthetic traffic to authorized test systems only."
 )]
 pub struct Cli {
     #[command(subcommand)]

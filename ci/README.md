@@ -39,7 +39,7 @@ docker compose -f ci/docker-compose.yml config   # compose file is valid
 | `nfcapd-netflow`   | `alpine:3.20` + `nfdump`        | 2055/udp    | `--target netflow`       |
 | `nfcapd-ipfix`     | `alpine:3.20` + `nfdump`        | 4739/udp    | `--target ipfix`         |
 | `snmptrapd`        | `alpine:3.20` + `net-snmp`      | 162/udp     | `--target snmp`          |
-| `dnsmasq`          | `alpine:3.20` + `dnsmasq`       | 53/udp      | `--target dns`           |
+| `dnsmasq`          | `alpine:3.20` + `dnsmasq`       | 1053/udp → 53 | `--target dns`         |
 | `http-echo`        | `mendhak/http-https-echo:31`    | 8080/tcp    | `--target http`          |
 
 `--target file`/`--target stdout` need no receiver at all — `verify.sh`

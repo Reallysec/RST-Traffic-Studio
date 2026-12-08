@@ -71,9 +71,11 @@ services:
              snmptrapd -f -Lo --disableAuthorization=yes 0.0.0.0:162"
 
   # DNS resolver stand-in; --log-queries prints every query to stdout.
+  # Host port 1053, not 53: GitHub-hosted runners already bind UDP 53
+  # (local stub resolver), so publishing 53 fails the whole compose up.
   dnsmasq:
     image: alpine:3.20
-    ports: ["53:53/udp"]
+    ports: ["1053:53/udp"]
     command: >
       sh -c "apk add --no-cache dnsmasq >/dev/null &&
              dnsmasq --no-daemon --log-queries --log-facility=- --port=53 --no-resolv --no-hosts"

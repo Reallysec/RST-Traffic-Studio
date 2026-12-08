@@ -6,16 +6,16 @@
 pub mod dns;
 pub mod elastic;
 pub mod generic;
-pub mod prometheus;
-pub mod zabbix;
 pub mod hec;
 pub mod ipfix;
 pub mod kafka;
 pub mod mqtt;
 pub mod netflow;
+pub mod prometheus;
 pub mod snmp;
 pub mod stubs;
 pub mod syslog;
+pub mod zabbix;
 
 use crate::render::Rendered;
 use anyhow::{bail, Result};
@@ -102,6 +102,130 @@ pub fn build(cfg: &TargetConfig) -> Result<Box<dyn Emitter>> {
         TargetKind::Snmp => Ok(Box::new(snmp::SnmpTrapEmitter::new(cfg)?)),
         TargetKind::Dns => Ok(Box::new(dns::DnsEmitter::new(cfg)?)),
     }
+}
+
+/// Shape of a rendered event. `Skip` has none: the pack declined the op.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WireShape {
+    Line,
+    Hec,
+    Json,
+    Metric,
+    Flow,
+}
+
+impl WireShape {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Line => "a text line",
+            Self::Hec => "a Splunk HEC document",
+            Self::Json => "a JSON document",
+            Self::Metric => "metric samples",
+            Self::Flow => "a binary flow packet",
+        }
+    }
+}
+
+pub fn shape_of(rendered: &Rendered) -> Option<WireShape> {
+    match rendered {
+        Rendered::Line(_) => Some(WireShape::Line),
+        Rendered::Hec { .. } => Some(WireShape::Hec),
+        Rendered::Json(_) => Some(WireShape::Json),
+        Rendered::Metric(_) => Some(WireShape::Metric),
+        Rendered::Flow(_) => Some(WireShape::Flow),
+        Rendered::Skip => None,
+    }
+}
+
+/// What `pack` emits when it has a representation. Unknown packs return None.
+pub fn pack_shape(pack: &str) -> Option<WireShape> {
+    match pack {
+        "splunk_cim" => Some(WireShape::Hec),
+        "ecs" => Some(WireShape::Json),
+        "metrics" => Some(WireShape::Metric),
+        "netflow" | "ipfix" => Some(WireShape::Flow),
+        "qradar_dsm" | "cef" | "leef" | "gelf" | "weblog" | "statsd" | "influx" | "dns" => {
+            Some(WireShape::Line)
+        }
+        _ => None,
+    }
+}
+
+pub fn kind_label(kind: TargetKind) -> &'static str {
+    match kind {
+        TargetKind::Qradar => "qradar",
+        TargetKind::Splunk => "splunk",
+        TargetKind::Elastic => "elastic",
+        TargetKind::Prometheus => "prometheus",
+        TargetKind::Zabbix => "zabbix",
+        TargetKind::Syslog => "syslog",
+        TargetKind::Stdout => "stdout",
+        TargetKind::File => "file",
+        TargetKind::Http => "http",
+        TargetKind::Mqtt => "mqtt",
+        TargetKind::Netflow => "netflow",
+        TargetKind::Ipfix => "ipfix",
+        TargetKind::Kafka => "kafka",
+        TargetKind::Snmp => "snmp",
+        TargetKind::Dns => "dns",
+    }
+}
+
+/// Whether this target can actually deliver that shape. Text sinks accept
+/// every text shape; flow sinks accept only flow packets.
+pub fn target_accepts(kind: TargetKind, shape: WireShape) -> bool {
+    match kind {
+        TargetKind::Qradar | TargetKind::Syslog => shape == WireShape::Line,
+        TargetKind::Splunk => shape == WireShape::Hec,
+        TargetKind::Elastic => shape == WireShape::Json,
+        TargetKind::Prometheus | TargetKind::Zabbix => shape == WireShape::Metric,
+        TargetKind::Netflow | TargetKind::Ipfix => shape == WireShape::Flow,
+        TargetKind::Dns => shape == WireShape::Line,
+        TargetKind::Stdout
+        | TargetKind::File
+        | TargetKind::Http
+        | TargetKind::Mqtt
+        | TargetKind::Kafka
+        | TargetKind::Snmp => shape != WireShape::Flow,
+    }
+}
+
+/// `Some(reason)` when a live run of this pair would count events without
+/// delivering them. DNS is stricter than "any text line": other line packs
+/// are not queries and must not be sent to a resolver.
+pub fn mismatch_reason(kind: TargetKind, pack: &str) -> Option<String> {
+    let shape = pack_shape(pack)?;
+    if kind == TargetKind::Dns && pack != "dns" {
+        return Some(format!(
+            "target dns only accepts the dns format-pack (got '{pack}'). Other packs are text, but they are not DNS queries."
+        ));
+    }
+    if target_accepts(kind, shape) {
+        return None;
+    }
+    Some(format!(
+        "format-pack '{pack}' produces {}, which {} cannot deliver. This target's default pack is '{}'.",
+        shape.label(),
+        kind_label(kind),
+        default_pack(kind)
+    ))
+}
+
+/// Reject a rendered event this target cannot send. `Skip` is allowed (the
+/// engine does not count it). A wrong shape is an error, not a silent no-op.
+pub fn ensure_shape(kind: TargetKind, rendered: &Rendered) -> Result<()> {
+    let Some(shape) = shape_of(rendered) else {
+        return Ok(());
+    };
+    if target_accepts(kind, shape) {
+        return Ok(());
+    }
+    bail!(
+        "{} cannot deliver {}. Use --pack {} or a target that accepts this format.",
+        kind_label(kind),
+        shape.label(),
+        default_pack(kind)
+    )
 }
 
 /// Default format-pack per target, used by `list` / help without building.

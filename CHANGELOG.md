@@ -35,6 +35,14 @@ First release.
 - IEC 60870-5-104 (Siemens RTU profile; general interrogation, multi-object ASDUs, k/w window).
 - `ot --tui` live process panel.
 
+### Fixed
+- Dry-run prints the full wire text (tabs included), not a 160-character preview.
+- A missing `--stage`, a non-positive `--speed`, or a format-pack the target cannot deliver fails before anything is counted as sent.
+- A run that renders zero events is an error. Buffered HTTP/HEC/Elastic/Prometheus/Zabbix batches are kept when the receiver rejects them, and the progress line says `queued` until the flush succeeds.
+- The TUI `q` / Esc stops the emitter between events instead of sending the rest of the scenario.
+- The interactive form refuses a launch that is missing a required host, URL or token, or that pairs a pack with a target that cannot send it.
+- Opening a non-empty `--target file` warns that the run is appended.
+
 ### Tooling
 - Interactive menu (`rst-traffic` with no args): browse scenarios, packs, targets and
   OT endpoints with live samples; English / 中文.
